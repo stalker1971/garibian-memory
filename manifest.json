@@ -1,0 +1,20 @@
+{
+  "name": "Метод Гарибяна — Тренажёр памяти",
+  "short_name": "Гарибян",
+  "description": "Тренажёр памяти: запоминай слова по методу Самвела Гарибяна",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f0c29",
+  "theme_color": "#0f0c29",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

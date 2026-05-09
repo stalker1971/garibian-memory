@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f0c29">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Гарибян">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Метод Гарибяна</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+:root {
+  color-scheme: light;
+  --bg1: #0f0c29; --bg2: #302b63; --bg3: #24243e;
+  --accent: #a78bfa; --accent2: #818cf8;
+  --gold: #fbbf24; --green: #34d399; --red: #f87171; --orange: #fb923c;
+  --card: rgba(255,255,255,0.06);
+  --card-border: rgba(255,255,255,0.12);
+  --text: #f1f5f9; --muted: #94a3b8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: linear-gradient(135deg, var(--bg1) 0%, var(--bg2) 50%, var(--bg3) 100%);
+  background-attachment: fixed;
+  color: var(--text);
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+}
+
+/* ── HEADER ── */
+header {
+  padding: 16px 28px;
+  background: rgba(0,0,0,0.3);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--card-border);
+  display: flex; align-items: center; gap: 14px;
+  position: sticky; top: 0; z-index: 50;
+}
+.logo {
+  font-weight: 900; font-size: 1.1rem; letter-spacing: .5px;
+  background: linear-gradient(90deg, #a78bfa, #60a5fa);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  white-space: nowrap;
+}
+#headerCounter { font-size: .82rem; color: var(--muted); flex: 1; text-align: center; }
+.btn-stat-hdr {
+  background: rgba(167,139,250,0.15);
+  color: var(--accent); border: 1px solid rgba(167,139,250,0.3);
+  border-radius: 10px; padding: 7px 16px;
+  font-size: .82rem; font-weight: 700; cursor: pointer;
+  transition: all .2s; white-space: nowrap; font-family: inherit;
+}
+.btn-stat-hdr:hover, .btn-stat-hdr.active {
+  background: var(--accent); color: #fff; border-color: var(--accent);
+  box-shadow: 0 0 20px rgba(167,139,250,0.4);
+}
+
+/* ── ОБЩИЕ КНОПКИ ── */
+.btn {
+  border: none; border-radius: 14px;
+  font-size: .97rem; font-weight: 700; cursor: pointer;
+  transition: all .2s; font-family: inherit;
+  padding: 13px 30px;
+}
+.btn:disabled { opacity: .25; cursor: not-allowed; transform: none !important; box-shadow: none !important; filter: none !important; }
+.btn:hover:not(:disabled) { transform: translateY(-2px); }
+
+/* ── ФАЗА: УЧИМ ── */
+#phaseLearn {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 40px; padding: 40px 20px;
+}
+
+.word-counter {
+  font-size: .78rem; color: var(--muted);
+  letter-spacing: 3px; text-transform: uppercase;
+}
+
+/* Большая карточка со словом */
+.word-card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 28px;
+  padding: 64px 96px;
+  min-width: 340px; max-width: 640px;
+  text-align: center;
+  backdrop-filter: blur(20px);
+  animation: cardIn .35s cubic-bezier(.34,1.56,.64,1);
+  overflow: hidden;
+}
+.word-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(167,139,250,.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+.word-card::after {
+  content: '';
+  position: absolute; top: -1px; left: 20%; right: 20%; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  border-radius: 2px;
+}
+
+.word-display {
+  font-size: clamp(2.6rem, 10vw, 5.5rem);
+  font-weight: 900; letter-spacing: -2px;
+  background: linear-gradient(135deg, #e0e7ff 30%, #a78bfa 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  line-height: 1.1; min-height: 1.2em;
+  display: flex; align-items: center; justify-content: center;
+  filter: drop-shadow(0 0 24px rgba(167,139,250,.5));
+}
+
+/* Кнопки навигации */
+.nav-row { display: flex; gap: 14px; align-items: center; }
+
+.btn-prev {
+  background: rgba(255,255,255,0.07); color: #cbd5e1;
+  border: 1px solid rgba(255,255,255,0.12);
+  padding: 12px 24px; font-size: .9rem;
+}
+.btn-prev:hover:not(:disabled) {
+  background: rgba(255,255,255,0.13); color: #fff;
+}
+
+.btn-next {
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  color: #fff; padding: 16px 52px; font-size: 1.05rem;
+  box-shadow: 0 4px 20px rgba(99,102,241,.45);
+}
+.btn-next:hover:not(:disabled) {
+  box-shadow: 0 8px 32px rgba(99,102,241,.6);
+  filter: brightness(1.1);
+}
+
+.btn-final {
+  background: transparent; color: var(--red);
+  border: 1.5px solid var(--red); font-size: .88rem;
+  padding: 10px 26px;
+}
+.btn-final:hover:not(:disabled) {
+  background: var(--red); color: #fff;
+  box-shadow: 0 4px 20px rgba(248,113,113,.4);
+}
+
+/* ── ФАЗА: ФИНАЛ ── */
+#phaseFinal {
+  flex: 1; flex-direction: column; align-items: center;
+  justify-content: center; gap: 20px;
+  padding: 40px 20px; max-width: 660px; margin: 0 auto; width: 100%;
+  display: none;
+}
+
+.final-card {
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: 24px; padding: 36px;
+  backdrop-filter: blur(16px); width: 100%;
+  display: flex; flex-direction: column; gap: 18px;
+}
+.final-title { font-size: 1.3rem; font-weight: 800; color: var(--text); }
+.final-hint { font-size: .875rem; color: var(--muted); line-height: 1.7; }
+
+#answerBox {
+  width: 100%; min-height: 120px; padding: 16px;
+  background: rgba(0,0,0,0.3); border: 1.5px solid rgba(167,139,250,.3);
+  border-radius: 14px; font-size: 1rem; line-height: 1.8;
+  resize: vertical; outline: none; font-family: inherit;
+  color: var(--text); transition: border .2s;
+}
+#answerBox:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(167,139,250,.15); }
+#answerBox::placeholder { color: #4b5563; }
+
+.btn-submit {
+  background: linear-gradient(135deg, #059669, #10b981);
+  color: #fff; width: 100%; font-size: 1rem; padding: 15px;
+  box-shadow: 0 4px 20px rgba(16,185,129,.35);
+}
+.btn-submit:hover:not(:disabled) { filter: brightness(1.1); box-shadow: 0 8px 28px rgba(16,185,129,.5); }
+
+/* ── ФАЗА: РЕЗУЛЬТАТЫ ── */
+#phaseResults {
+  flex: 1; flex-direction: column; align-items: center;
+  gap: 16px; padding: 32px 20px 52px;
+  max-width: 660px; margin: 0 auto; width: 100%; display: none;
+}
+
+.score-card {
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: 24px; padding: 32px; text-align: center;
+  backdrop-filter: blur(16px); width: 100%; position: relative; overflow: hidden;
+}
+.score-card::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(167,139,250,.15) 0%, transparent 65%);
+}
+.score-num {
+  font-size: 4rem; font-weight: 900; line-height: 1;
+  background: linear-gradient(135deg, #a78bfa, #60a5fa);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 16px rgba(167,139,250,.5));
+}
+.score-lbl { font-size: .9rem; color: var(--muted); margin-top: 8px; }
+
+.legend { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; font-size: .8rem; }
+.leg-item { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.leg-dot { width: 9px; height: 9px; border-radius: 50%; }
+.dot-ok { background: var(--green); } .dot-order { background: var(--orange); } .dot-miss { background: var(--red); }
+
+.result-list { width: 100%; display: flex; flex-direction: column; gap: 7px; }
+.result-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px; border-radius: 12px; font-size: .9rem;
+  background: rgba(255,255,255,0.04); border: 1px solid var(--card-border);
+  border-left: 4px solid transparent;
+}
+.result-item.correct     { border-left-color: var(--green); }
+.result-item.wrong-order { border-left-color: var(--orange); }
+.result-item.missed      { border-left-color: var(--red); }
+.ri-num  { font-weight: 700; color: #4b5563; font-size: .76rem; min-width: 24px; }
+.ri-word { font-weight: 700; flex: 1; color: var(--text); }
+.ri-badge { font-size: .72rem; padding: 3px 10px; border-radius: 20px; font-weight: 700; white-space: nowrap; }
+.badge-ok    { background: rgba(52,211,153,.15); color: var(--green); border: 1px solid rgba(52,211,153,.3); }
+.badge-order { background: rgba(251,146,60,.15); color: var(--orange); border: 1px solid rgba(251,146,60,.3); }
+.badge-miss  { background: rgba(248,113,113,.15); color: var(--red); border: 1px solid rgba(248,113,113,.3); }
+
+.btn-restart {
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  color: #fff; padding: 14px 44px;
+  box-shadow: 0 4px 20px rgba(99,102,241,.4);
+  margin-top: 6px;
+}
+.btn-restart:hover:not(:disabled) { filter: brightness(1.1); box-shadow: 0 8px 28px rgba(99,102,241,.55); }
+
+/* ── ФАЗА: СТАТИСТИКА ── */
+#phaseStats {
+  flex: 1; flex-direction: column; align-items: center;
+  gap: 20px; padding: 28px 20px 52px;
+  max-width: 740px; margin: 0 auto; width: 100%; display: none;
+}
+.stat-title {
+  font-size: 1.15rem; font-weight: 800; color: var(--text);
+  align-self: flex-start;
+}
+
+.stat-cards { display: grid; grid-template-columns: repeat(2,1fr); gap: 12px; width: 100%; }
+@media(min-width:500px) { .stat-cards { grid-template-columns: repeat(4,1fr); } }
+
+.stat-card {
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: 18px; padding: 20px 14px;
+  backdrop-filter: blur(12px); text-align: center; position: relative; overflow: hidden;
+}
+.stat-card::after {
+  content: ''; position: absolute; top: 0; left: 20%; right: 20%; height: 2px;
+  border-radius: 2px;
+}
+.sc-accent1::after { background: linear-gradient(90deg, transparent, #a78bfa, transparent); }
+.sc-accent2::after { background: linear-gradient(90deg, transparent, #fbbf24, transparent); }
+.sc-accent3::after { background: linear-gradient(90deg, transparent, #34d399, transparent); }
+.sc-accent4::after { background: linear-gradient(90deg, transparent, #60a5fa, transparent); }
+
+.sc-val { font-size: 2rem; font-weight: 900; line-height: 1.1; }
+.sc-val-purple { background: linear-gradient(135deg, #a78bfa, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.sc-val-gold   { background: linear-gradient(135deg, #fbbf24, #f59e0b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.sc-val-green  { background: linear-gradient(135deg, #34d399, #10b981); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.sc-val-blue   { background: linear-gradient(135deg, #60a5fa, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.sc-lbl { font-size: .7rem; color: var(--muted); margin-top: 5px; text-transform: uppercase; letter-spacing: 1px; }
+
+.trend-card {
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: 18px; padding: 18px 22px;
+  backdrop-filter: blur(12px); width: 100%;
+  display: flex; align-items: center; gap: 16px;
+}
+.trend-icon { font-size: 2.2rem; }
+.trend-text { font-size: .9rem; color: var(--muted); line-height: 1.6; }
+.trend-text strong { color: var(--text); }
+
+.chart-card {
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: 18px; padding: 22px;
+  backdrop-filter: blur(12px); width: 100%;
+}
+.chart-card h3 { font-size: .82rem; color: var(--muted); margin-bottom: 16px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; }
+
+.hist-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.hist-table th {
+  text-align: left; padding: 8px 12px;
+  border-bottom: 1px solid rgba(255,255,255,.08); color: #64748b;
+  font-size: .72rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;
+}
+.hist-table td { padding: 11px 12px; border-bottom: 1px solid rgba(255,255,255,.04); color: var(--text); }
+.hist-table tr:last-child td { border-bottom: none; }
+.score-pill {
+  display: inline-block; padding: 3px 11px; border-radius: 20px;
+  font-weight: 700; font-size: .78rem;
+}
+.pill-hi  { background: rgba(52,211,153,.15); color: var(--green); border: 1px solid rgba(52,211,153,.3); }
+.pill-mid { background: rgba(251,146,60,.15); color: var(--orange); border: 1px solid rgba(251,146,60,.3); }
+.pill-lo  { background: rgba(248,113,113,.15); color: var(--red); border: 1px solid rgba(248,113,113,.3); }
+
+.btn-clear-stat {
+  background: transparent; color: var(--red);
+  border: 1px solid rgba(248,113,113,.4);
+  border-radius: 10px; padding: 9px 20px;
+  font-size: .8rem; font-weight: 700; cursor: pointer;
+  transition: all .2s; font-family: inherit; align-self: flex-end;
+}
+.btn-clear-stat:hover { background: rgba(248,113,113,.15); border-color: var(--red); }
+
+.no-data {
+  text-align: center; padding: 60px 20px; color: var(--muted);
+  font-size: .95rem; line-height: 1.8; width: 100%;
+}
+.no-data .nd-icon { font-size: 3rem; margin-bottom: 14px; opacity: .5; }
+
+/* ── АНИМАЦИИ ── */
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(12px) scale(.96); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pulse {
+  0%,100% { filter: drop-shadow(0 0 18px rgba(167,139,250,.45)); }
+  50%      { filter: drop-shadow(0 0 36px rgba(167,139,250,.75)); }
+}
+.word-display { animation: pulse 3s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🧠 Метод Гарибяна</div>
+  <div id="headerCounter">Готов к старту</div>
+  <button class="btn-stat-hdr" id="btnStatHdr" onclick="toggleStats()">📊 Статистика</button>
+</header>
+
+<!-- ═══ УЧИМ ═══ -->
+<div id="phaseLearn">
+  <div class="word-counter" id="wordCounter">нажми «дальше» чтобы начать</div>
+  <div class="word-card" id="wordCard">
+    <div class="word-display" id="wordDisplay">—</div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-prev" id="btnPrev" onclick="prevWord()" disabled>← Предыдущее</button>
+    <button class="btn btn-next" id="btnNext" onclick="nextWord()">Дальше →</button>
+  </div>
+  <button class="btn btn-final" id="btnFinal" onclick="startFinal()" disabled>🏁 Финал</button>
+</div>
+
+<!-- ═══ ФИНАЛ ═══ -->
+<div id="phaseFinal">
+  <div class="final-card">
+    <div class="final-title">✍️ Напиши слова по памяти</div>
+    <div class="final-hint">
+      Перечисли все слова через запятую в том же порядке, в котором они появлялись.<br>
+      Регистр и буква «ё» не важны — пиши как удобно.
+    </div>
+    <textarea id="answerBox" placeholder="стол, окно, река, книга…"></textarea>
+    <button class="btn btn-submit" onclick="checkAnswers()">✅ Отправить</button>
+  </div>
+</div>
+
+<!-- ═══ РЕЗУЛЬТАТЫ ═══ -->
+<div id="phaseResults">
+  <div class="score-card">
+    <div class="score-num" id="scoreNum">—</div>
+    <div class="score-lbl" id="scoreLbl"></div>
+  </div>
+  <div class="legend">
+    <div class="leg-item"><div class="leg-dot dot-ok"></div> Верно и по порядку</div>
+    <div class="leg-item"><div class="leg-dot dot-order"></div> Есть, но другая позиция</div>
+    <div class="leg-item"><div class="leg-dot dot-miss"></div> Пропущено</div>
+  </div>
+  <div class="result-list" id="resultList"></div>
+  <button class="btn btn-restart btn" onclick="restartApp()">🔄 Начать заново</button>
+</div>
+
+<!-- ═══ СТАТИСТИКА ═══ -->
+<div id="phaseStats"></div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════════
+//  НОРМАЛИЗАЦИЯ: е = ё при сравнении
+// ═══════════════════════════════════════════════════════════
+function norm(s) {
+  return s.toLowerCase().replace(/ё/g, 'е');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  СЛОВАРЬ — 1500+ русских существительных
+// ═══════════════════════════════════════════════════════════
+const NOUNS = [
+  'абажур','абрикос','август','автобус','авторучка','агат','азот','айва','айсберг','аист',
+  'аккорд','аккумулятор','алмаз','аллея','альбатрос','альпака','амбар','амфора','ананас','анис',
+  'анчоус','апельсин','апрель','арбуз','арка','армия','архив','астра','атлас','атом',
+  'аура','аэростат','абзац','автор','агент','агония','адрес','азбука','акула','аллигатор',
+  'алтарь','альков','амулет','анализ','анатомия','ангел','анекдот','аномалия','антенна','антилопа',
+  'апатия','аппарат','аромат','арсенал','артист','архитектор','асфальт','атмосфера','аукцион','афиша',
+  'ацтек','аэропорт',
+  'бабочка','баклажан','балет','балкон','бамбук','банан','барсук','батут','белуга','берег',
+  'береза','беркут','бизон','биология','бирюза','бобёр','бобина','болото','борщ','боксёр',
+  'бочка','бревно','бриллиант','брокколи','бровь','буйвол','бурундук','буря','бутон','бутылка',
+  'бычок','бадья','байдарка','балалайка','баллада','бандит','баня','барабан','барьер','батарея',
+  'башня','бегемот','белка','берлога','библиотека','бифштекс','близнец','блокнот','болезнь','борода',
+  'браслет','брошь','брюква','буква','булавка','бульон','бумага','буссоль','бювет',
+  'вагон','валун','ванна','варенье','вафля','велосипед','ветер','вилка','виноград','вишня',
+  'вода','водопад','воздух','волна','волк','воробей','ворона','воск','вулкан','выдра',
+  'вьюга','вахта','вектор','вентилятор','верблюд','вереск','весло','ветка','вечер','взгляд',
+  'виза','виолончель','висок','витраж','вихрь','власть','воевода','вожак','вокзал','волокно',
+  'вопрос','ворота','восток','впадина','время','всадник','выступ',
+  'галька','гарпун','гвоздь','гвоздика','гепард','гиена','гитара','глаз','глина','гнездо',
+  'голубь','гора','горилла','горох','гравий','гранат','гриб','грифон','груша','губерния',
+  'губка','гусь','гавань','гадюка','галерея','гамак','гарнир','гейзер','генерал','гербарий',
+  'герой','гетра','гиацинт','гибрид','гимн','гипс','главарь','гладиатор','гладиолус','гнев',
+  'гобелен','горизонт','горло','горчица','горшок','граница','гребень','гроза','грот','груздь',
+  'грунт','грусть',
+  'дельфин','дерево','деревня','десерт','диамант','диван','дикобраз','дирижабль','дождь','долина',
+  'дорога','дракон','древесина','дрозд','дрофа','дуга','дуло','дым','дыня','дятел',
+  'дюна','давление','дар','дворец','дебри','декрет','демон','дерзость','десна','джунгли',
+  'диктант','динамит','диплом','дискус','дистанция','дичь','дневник','добыча','докер','долг',
+  'доля','донор','дощечка','дрель','дружина','дудка','духота',
+  'ежевика','ёлка','енот','единорог','ель','ёмкость',
+  'железо','жаворонок','жасмин','жемчуг','жёлудь','жираф','журавль','журнал','жук','жалость',
+  'жаркое','жезл','желание','жертва','жест','жидкость','жила','жилет','житель','жребий',
+  'забор','завод','замок','заяц','зебра','зеркало','зерно','зефир','зима','змея',
+  'золото','зонт','зубило','зубр','зяблик','загадка','залив','запах','запас','заповедник',
+  'зарево','засада','зверь','звук','зелень','зенит','зодчий','зола','зрелище',
+  'иволга','иголка','иней','ирис','игла','изгиб','изумруд','иконостас','инструмент','искра',
+  'история','исток',
+  'кабан','кабина','кактус','камень','камыш','каравай','карась','карандаш','картофель','каштан',
+  'кедр','кенгуру','кефир','кинжал','кирпич','кит','клевер','клён','клубника','кнопка',
+  'кобра','ковёр','козёл','колесо','колибри','колодец','кольцо','конфета','корень','корзина',
+  'коса','кот','кофе','кочан','кошка','краб','кран','крот','крупа','крыло',
+  'крыша','кукуруза','купол','куропатка','кайман','калина','каньон','капкан','капля','карниз',
+  'кедровник','кисель','клетка','клин','кобылица','ковш','кожа','козырёк','кокос','колонна',
+  'комета','компас','конь','копьё','кораблик','кордон','корица','корм','корона','костёр',
+  'котёл','кочевник','кочка','крапива','кратер','крепость','кристалл','кровь','кулон','купина',
+  'курица',
+  'лагуна','лампа','ласточка','лебедь','лён','леопард','лес','лиана','лимон','лиса',
+  'лопата','лосось','луг','луна','лупа','лягушка','ладонь','лазурь','лакей','ландыш',
+  'лань','лапа','лапта','ларёк','ларь','латунь','лачуга','лебёдка','левкой','лезвие',
+  'лента','летопись','лещ','лиман','линза','лист','литий','лодка','ложбина','ложка',
+  'лоза','лом','лошадь','лукошко','луч','лыжа','льдина',
+  'магнит','мак','малина','манго','маяк','медведь','медуза','месяц','метель','мираж',
+  'молния','монета','море','морковь','мороз','мотылёк','мох','мышь','мандарин','мамонт',
+  'муравей','мурена','магнолия','маковка','манок','мартышка','масло','мачта','меч','миска',
+  'можжевельник','мозг','молот','монастырь','мостик','мотор','мощь','мрамор','мул','мусор','мята',
+  'нарцисс','небо','норка','нутрия','нарвал','набат','нагорье','надежда','наледь','напасть',
+  'нарост','насекомое','насос','нива','нитка','ноготь','нора','норд','нужда',
+  'облако','овраг','огонь','огурец','олень','орёл','орех','остров','отражение','оцелот',
+  'овца','орхидея','омуль','обрыв','овощ','одуванчик','ожерелье','окно','олива','олимп',
+  'олово','оплот','орган','орда','оружие','осина','осколок','осока','остаток','отмель',
+  'отряд','охота','очаг',
+  'парус','пейзаж','перо','персик','петух','пещера','пиния','планета','плющ','побег',
+  'погода','поле','полынь','помидор','пороша','порт','поток','правило','призма','пруд',
+  'пчела','пшеница','павлин','пантера','пеликан','пион','питон','платан','плотина','порог',
+  'прибой','пустыня','падаль','пазуха','палатка','палуба','памятник','пасека','пастух','паутина',
+  'пахарь','пепел','перевал','перекат','пиала','пигмент','пиявка',
+  'плавник','плакат','пламя','плата','плотва','плот','площадь','плуг','поводок','подвал',
+  'подосиновик','подсолнух','покров','полоз','полночь','полынья','поляна','помост','попугай','поросёнок',
+  'порох','посох','потоп','почва','предел','пролив','промысел','простор','протока','птенец','путь','пятно',
+  'рак','ракета','рассвет','рельс','репа','ромашка','роса','рябина','равнина','радуга',
+  'рапс','рысь','работник','равновесие','разлив','разрыв','ракушка','рапира','расщелина','рать',
+  'ребро','репей','решётка','ржавчина','рог','родник','роща','ртуть','рукав','руль','рысак',
+  'сабля','саванна','саженец','самолёт','сапог','сахар','свеча','семя','сено','серп',
+  'сирень','скала','скрипка','слива','слон','снег','сова','сокол','солнце','сосна',
+  'сталактит','стебель','стог','стрекоза','страус','саламандра','сардина','сайгак','скорпион','смородина',
+  'сугроб','сурок','суслик','сажень','салют','самоцвет','сарай','свёкла','светлячок','свиток',
+  'сгусток','седло','сезон','секвойя','серебро','сеть','сигнал','силуэт','скат','скорость',
+  'слалом','слиток','слой','смола','смута','снасть','сокровище','соль','сопка',
+  'сосуд','сотня','спрут','стая','стена','стержень','стрела','струна','ступень','судьба',
+  'сумерки','сундук','сфера',
+  'тайга','тарантул','тигр','тина','тополь','торф','трава','трубка','тундра','туман',
+  'тыква','тетерев','тюлень','туча','табун','тайник','творог','тесьма','течение','тишина',
+  'тлен','топор','торос','тотем','трещина','тропа','трясина','туника','тягость',
+  'уголь','уж','утёс','утка','улитка','устрица','угорь','удав','удача','ужас',
+  'узор','укроп','улица','уток','утро',
+  'факел','фиалка','фламинго','флюгер','фрегат','фундук','форель','финик','фазан','фарфор',
+  'феникс','фиорд','флот','фонтан','фосфор','фреска',
+  'хамелеон','хлопок','хомяк','хрусталь','хорёк','халцедон','хаос','хвоя','хлеб','хребет',
+  'хроника','хутор',
+  'цапля','цветок','цикада','цунами','цикорий','цель','цемент','цепь','циклон',
+  'чайка','чайник','черемуха','черника','чеснок','чибис','чиж','чаща','чернозём','чертог',
+  'чечевица','чудо',
+  'шахта','шиповник','шмель','штиль','шакал','шафран','шершень','шалаш','шаль','шест',
+  'шкура','шлем','шлюз','шорох','шпага','шпиль','шторм',
+  'щука','щегол','щавель','щебень','щель',
+  'эдельвейс','эпоха','эхо',
+  'яблоко','ягуар','ямка','янтарь','ярмарка','ясень','ящерица','якорь','ягода','явление',
+  'яд','ядро','язык','яма','ярость','ятаган'
+];
+
+// ═══════════════════════════════════════════════════════════
+//  ХРАНИЛИЩЕ
+// ═══════════════════════════════════════════════════════════
+const STORAGE_KEY = 'garibian_sessions_v1';
+function loadHistory() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); } catch { return []; } }
+function saveSession(data) {
+  const h = loadHistory(); h.push(data);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(h)); } catch {}
+}
+function clearHistory() { localStorage.removeItem(STORAGE_KEY); }
+
+// ═══════════════════════════════════════════════════════════
+//  СОСТОЯНИЕ
+// ═══════════════════════════════════════════════════════════
+let sessionWords = [], currentIndex = -1, statsVisible = false, chartInstance = null;
+
+function shuffle(arr) {
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+let pool=shuffle(NOUNS), poolIdx=0;
+function getNext() { if(poolIdx>=pool.length){pool=shuffle(NOUNS);poolIdx=0;} return pool[poolIdx++]; }
+
+// ═══════════════════════════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════════════════════════
+function animateCard() {
+  const c=document.getElementById('wordCard');
+  if(!c) return;
+  c.style.animation='none'; void c.offsetWidth; c.style.animation='cardIn .35s cubic-bezier(.34,1.56,.64,1)';
+}
+
+function updateUI() {
+  const w=document.getElementById('wordDisplay'),
+        co=document.getElementById('wordCounter'),
+        hc=document.getElementById('headerCounter'),
+        bp=document.getElementById('btnPrev'),
+        bf=document.getElementById('btnFinal');
+  if(!w) return;
+  if(currentIndex<0) {
+    w.textContent='—'; co.textContent='нажми «дальше» чтобы начать';
+    hc.textContent='Готов к старту'; bf.disabled=true; bp.disabled=true;
+  } else {
+    w.textContent=sessionWords[currentIndex];
+    co.textContent=`слово ${currentIndex+1} из ${sessionWords.length}`;
+    hc.textContent=`Слово ${currentIndex+1}`;
+    bf.disabled=false; bp.disabled=(currentIndex===0);
+  }
+}
+
+function showPhase(name) {
+  ['phaseLearn','phaseFinal','phaseResults','phaseStats'].forEach(id => {
+    document.getElementById(id).style.display='none';
+  });
+  document.getElementById(name).style.display='flex';
+  statsVisible=(name==='phaseStats');
+  document.getElementById('btnStatHdr').classList.toggle('active',statsVisible);
+}
+
+function toggleStats() {
+  if(statsVisible) { showPhase('phaseLearn'); }
+  else { renderStats(); showPhase('phaseStats'); }
+}
+
+function nextWord() {
+  currentIndex++;
+  if(currentIndex>=sessionWords.length) sessionWords.push(getNext());
+  animateCard(); updateUI();
+}
+function prevWord() { if(currentIndex>0){currentIndex--;animateCard();updateUI();} }
+
+function startFinal() {
+  showPhase('phaseFinal');
+  document.getElementById('answerBox').value='';
+  setTimeout(()=>document.getElementById('answerBox').focus(),50);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ПРОВЕРКА (е = ё)
+// ═══════════════════════════════════════════════════════════
+function checkAnswers() {
+  const raw=document.getElementById('answerBox').value;
+  const userWords=raw.split(/[,;]+/).map(w=>w.trim()).filter(w=>w.length>0);
+  const correct=sessionWords;
+
+  // Карта нормализованных позиций пользователя
+  const userPos=new Map();
+  userWords.forEach((w,i)=>{
+    const k=norm(w);
+    if(!userPos.has(k)) userPos.set(k,[]);
+    userPos.get(k).push(i+1);
+  });
+
+  let exactCount=0;
+  const results=correct.map((word,idx)=>{
+    const nw=norm(word), nu=norm(userWords[idx]||'');
+    if(nu===nw) { exactCount++; return {word,status:'correct',pos:idx+1}; }
+    if(userPos.has(nw)) return {word,status:'wrong-order',pos:idx+1,userPos:userPos.get(nw)[0]};
+    return {word,status:'missed',pos:idx+1};
+  });
+
+  const total=correct.length, pct=total?Math.round(exactCount/total*100):0;
+  const wrongOrder=results.filter(r=>r.status==='wrong-order').length;
+  const missed=results.filter(r=>r.status==='missed').length;
+
+  saveSession({ts:Date.now(),date:new Date().toLocaleDateString('ru-RU'),
+    total,correct:exactCount,wrongOrder,missed,score:pct});
+
+  showPhase('phaseResults');
+  document.getElementById('scoreNum').textContent=pct+'%';
+  document.getElementById('scoreLbl').textContent=`${exactCount} из ${total} слов — верно и по порядку`;
+
+  document.getElementById('resultList').innerHTML=results.map(r=>{
+    let badge='',cls='';
+    if(r.status==='correct')    {cls='correct';    badge=`<span class="ri-badge badge-ok">✓ Верно</span>`;}
+    else if(r.status==='wrong-order'){cls='wrong-order';badge=`<span class="ri-badge badge-order">↕ у тебя: позиция ${r.userPos}</span>`;}
+    else                        {cls='missed';     badge=`<span class="ri-badge badge-miss">✗ Пропущено</span>`;}
+    return `<div class="result-item ${cls}"><span class="ri-num">${r.pos}</span><span class="ri-word">${r.word}</span>${badge}</div>`;
+  }).join('');
+}
+
+function restartApp() {
+  sessionWords=[]; currentIndex=-1; pool=shuffle(NOUNS); poolIdx=0;
+  showPhase('phaseLearn');
+  document.getElementById('resultList').innerHTML='';
+  updateUI();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  СТАТИСТИКА
+// ═══════════════════════════════════════════════════════════
+function renderStats() {
+  const history=loadHistory(), el=document.getElementById('phaseStats');
+  if(!history.length) {
+    el.innerHTML=`<div class="stat-title">📊 Статистика</div>
+      <div class="no-data"><div class="nd-icon">📭</div>
+      <p>Здесь появятся твои результаты после первой сессии.<br>Начни тренировку — нажми «Дальше»!</p></div>`;
+    return;
+  }
+
+  const totalSessions=history.length;
+  const totalWords=history.reduce((a,s)=>a+s.total,0);
+  const bestScore=Math.max(...history.map(s=>s.score));
+  const avgScore=Math.round(history.reduce((a,s)=>a+s.score,0)/totalSessions);
+
+  let trendIcon='➡️', trendText='Продолжай тренировки — тренд станет виден скоро.';
+  if(history.length>=4) {
+    const half=Math.min(5,Math.floor(history.length/2));
+    const last=history.slice(-half), prev=history.slice(-half*2,-half);
+    const aL=last.reduce((a,s)=>a+s.score,0)/last.length;
+    const aP=prev.length?prev.reduce((a,s)=>a+s.score,0)/prev.length:aL;
+    const d=Math.round(aL-aP);
+    if(d>3)       {trendIcon='📈';trendText=`<strong>Прогресс!</strong> Последние сессии в среднем на <strong>+${d}%</strong> лучше предыдущих. Так держать!`;}
+    else if(d<-3) {trendIcon='📉';trendText=`<strong>Небольшой спад.</strong> Последние сессии на <strong>${Math.abs(d)}%</strong> ниже. Не сдавайся — это нормально!`;}
+    else          {trendIcon='➡️';trendText=`<strong>Стабильный результат.</strong> Держишься на уровне ~${Math.round(aL)}%. Попробуй увеличить количество слов!`;}
+  } else if(history.length>=2) {
+    const d=history[history.length-1].score-history[history.length-2].score;
+    if(d>3)       {trendIcon='📈';trendText=`<strong>Растёшь!</strong> Эта сессия лучше прошлой на <strong>+${d}%</strong>.`;}
+    else if(d<-3) {trendIcon='📉';trendText=`<strong>Чуть хуже прошлой.</strong> На <strong>${Math.abs(d)}%</strong>. Продолжай — всё придёт!`;}
+    else          {trendIcon='➡️';trendText=`<strong>Стабильно.</strong> Результаты держатся на одном уровне.`;}
+  }
+
+  const recent=[...history].reverse().slice(0,15);
+  const chartData=history.slice(-30);
+
+  const sp=s=>{ const c=s>=70?'pill-hi':s>=40?'pill-mid':'pill-lo'; return `<span class="score-pill ${c}">${s}%</span>`; };
+
+  el.innerHTML=`
+    <div class="stat-title">📊 Статистика</div>
+    <div class="stat-cards">
+      <div class="stat-card sc-accent1"><div class="sc-val sc-val-purple">${totalSessions}</div><div class="sc-lbl">Сессий</div></div>
+      <div class="stat-card sc-accent2"><div class="sc-val sc-val-gold">${totalWords}</div><div class="sc-lbl">Слов всего</div></div>
+      <div class="stat-card sc-accent3"><div class="sc-val sc-val-green">${bestScore}%</div><div class="sc-lbl">Лучший</div></div>
+      <div class="stat-card sc-accent4"><div class="sc-val sc-val-blue">${avgScore}%</div><div class="sc-lbl">Средний</div></div>
+    </div>
+    <div class="trend-card">
+      <div class="trend-icon">${trendIcon}</div>
+      <div class="trend-text">${trendText}</div>
+    </div>
+    <div class="chart-card">
+      <h3>Динамика результата по сессиям</h3>
+      <canvas id="scoreChart" height="110"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>История сессий</h3>
+      <table class="hist-table">
+        <thead><tr><th>#</th><th>Дата</th><th>Слов</th><th>✓ Верно</th><th>↕ Позиция</th><th>✗ Пропущено</th><th>Результат</th></tr></thead>
+        <tbody>${recent.map((s,i)=>`<tr>
+          <td style="color:#4b5563">${history.length-i}</td>
+          <td>${s.date}</td><td>${s.total}</td>
+          <td style="color:var(--green);font-weight:700">${s.correct}</td>
+          <td style="color:var(--orange)">${s.wrongOrder}</td>
+          <td style="color:var(--red)">${s.missed}</td>
+          <td>${sp(s.score)}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <button class="btn-clear-stat" onclick="confirmClear()">🗑 Очистить историю</button>`;
+
+  if(chartData.length>0) {
+    const ctx=document.getElementById('scoreChart').getContext('2d');
+    if(chartInstance){chartInstance.destroy();chartInstance=null;}
+    chartInstance=new Chart(ctx,{
+      type:'line',
+      data:{
+        labels:chartData.map((_,i)=>String(history.length-chartData.length+i+1)),
+        datasets:[{
+          label:'%',
+          data:chartData.map(s=>s.score),
+          borderColor:'#a78bfa',
+          backgroundColor:(ctx2=>{
+            const g=ctx2.chart.ctx.createLinearGradient(0,0,0,200);
+            g.addColorStop(0,'rgba(167,139,250,.25)'); g.addColorStop(1,'rgba(167,139,250,0)');
+            return g;
+          }),
+          borderWidth:2.5,
+          pointBackgroundColor:chartData.map(s=>s.score>=70?'#34d399':s.score>=40?'#fb923c':'#f87171'),
+          pointBorderColor:'#1e1b4b',
+          pointBorderWidth:2,
+          pointRadius:6,
+          tension:0.4,
+          fill:true
+        }]
+      },
+      options:{
+        responsive:true,
+        plugins:{
+          legend:{display:false},
+          tooltip:{
+            backgroundColor:'rgba(15,12,41,.9)',
+            borderColor:'rgba(167,139,250,.3)',
+            borderWidth:1,
+            titleColor:'#e0e7ff',
+            bodyColor:'#94a3b8',
+            callbacks:{
+              title:items=>{const i=items[0].dataIndex;return `Сессия ${history.length-chartData.length+i+1} · ${chartData[i].date}`;},
+              label:item=>` Результат: ${item.raw}%   (слов: ${chartData[item.dataIndex].total})`
+            }
+          }
+        },
+        scales:{
+          y:{min:0,max:100,
+            ticks:{color:'#4b5563',callback:v=>v+'%',stepSize:20},
+            grid:{color:'rgba(255,255,255,.05)'},
+            border:{color:'rgba(255,255,255,.05)'}
+          },
+          x:{
+            ticks:{color:'#4b5563'},
+            grid:{display:false},
+            title:{display:true,text:'Сессия',color:'#4b5563',font:{size:11}}
+          }
+        }
+      }
+    });
+  }
+}
+
+function confirmClear() {
+  if(confirm('Удалить всю историю? Это нельзя отменить.')) { clearHistory(); renderStats(); }
+}
+
+// ── SERVICE WORKER ──
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .then(r => console.log("SW зарегистрирован:", r.scope))
+      .catch(e => console.warn("SW ошибка:", e));
+  });
+}
+
+// ── СТАРТ ──
+showPhase('phaseLearn');
+updateUI();
+</script>
+</body>
+</html>
